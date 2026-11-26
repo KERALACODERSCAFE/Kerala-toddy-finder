@@ -22,20 +22,11 @@ dependencies = [
 [tool.ruff]
 line-length = 119
 target-version = "py312"
+extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "C4"]
-ignore = ["E501"]  # Line length is handled by black/formatter
+ignore = ["E501"]  # line length is handled by ruff format
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
-
-[tool.black]
-line-length = 119
-exclude = '''
-/(
-    migrations
-  | venv
-  | \.venv
-)/
-'''
