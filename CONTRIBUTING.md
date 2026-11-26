@@ -4,7 +4,7 @@ Thank you for your interest in contributing to the Kerala Toddy Finder project! 
 
 ## Requirements
 - **Python** 3.12 or higher (`requires-python` in `toddy_shop_backend/pyproject.toml`)
-- **Django** 6.0 or higher (declared in `pyproject.toml`; `requirements.txt` pins exact versions)
+- **Django** 6.0 or higher (declared in `pyproject.toml`; `uv.lock` pins exact versions)
 - **Node.js** 20.9 or higher (Next.js 16 engine requirement)
 - **npm** 9 or higher recommended (typical for current Node 20+ installs)
 
