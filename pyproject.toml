@@ -1,9 +1,0 @@
-[tool.black]
-line-length = 119
-exclude = '''
-/(
-    migrations
-  | venv
-  | \.venv
-)/
-'''
