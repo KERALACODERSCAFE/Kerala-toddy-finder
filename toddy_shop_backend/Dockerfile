@@ -1,17 +1,8 @@
 FROM python:3.12-slim
 
-# Install system dependencies (GDAL/GEOS required for PostGIS)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gdal-bin \
-    binutils \
-    libproj-dev \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
-
 # Install uv (Fast Python package manager)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Environment variables
 # Environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
