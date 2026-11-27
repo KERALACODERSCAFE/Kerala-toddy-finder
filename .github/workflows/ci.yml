@@ -20,11 +20,6 @@ jobs:
         enable-cache: true
         python-version: "3.12"
 
-    - name: Install System Dependencies (GDAL/GEOS)
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends gdal-bin binutils libproj-dev gcc
-
     - name: Install dependencies
       working-directory: ./toddy_shop_backend
       run: uv sync --frozen

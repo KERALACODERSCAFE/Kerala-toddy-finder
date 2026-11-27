@@ -10,7 +10,7 @@ Thank you for your interest in contributing to the Kerala Toddy Finder project! 
 
 ## Setup Instructions
 ### Django Backend (Docker-First Setup)
-The backend uses **Docker** and **PostGIS** to handle geographical data correctly across all platforms without requiring complex local C-library installations.
+The backend runs with **Docker** (Django + PostgreSQL), so no local database install is needed.
 
 1. Clone the repository:
    ```bash

@@ -78,7 +78,7 @@ npm run dev
 
 ### Backend Setup
 
-The backend uses a Docker-first setup (including PostGIS).
+The backend uses a Docker-first setup (Django + PostgreSQL).
 
 ```bash
 # Set up the development environment (builds Docker images, runs migrations, etc.)
