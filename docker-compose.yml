@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgis/postgis:16-3.4
+    image: postgres:16-alpine
     container_name: toddy_finder_db
     environment:
       POSTGRES_DB: toddy_finder
@@ -20,6 +20,9 @@ services:
       context: ./toddy_shop_backend
     container_name: toddy_finder_backend
     command: uv run python manage.py runserver 0.0.0.0:8000
+    env_file: ./toddy_shop_backend/.env
+    environment:
+      DATABASE_URL: postgres://postgres:toddyfinder@db:5432/toddy_finder
     volumes:
       - ./toddy_shop_backend:/app
     ports:

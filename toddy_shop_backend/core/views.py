@@ -128,7 +128,6 @@ class LogoutView(generics.GenericAPIView):
 
 @extend_schema(tags=["Authentication"])
 class MeView(generics.RetrieveUpdateAPIView):
-
     serializer_class = UserSerializer
     permission_classes = [permissions.IsAuthenticated]
 

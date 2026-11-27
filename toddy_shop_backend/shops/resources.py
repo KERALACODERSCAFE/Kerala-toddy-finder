@@ -12,7 +12,6 @@ logger = logging.getLogger(__name__)
 
 
 class ToddyShopResource(resources.ModelResource):
-
     # EXPORT FIELDS
     facilities = fields.Field()
     hygiene_tags = fields.Field()
@@ -71,7 +70,6 @@ class ToddyShopResource(resources.ModelResource):
             return None
 
     def before_import_row(self, row, **kwargs):
-
         try:
             owner = User.objects.get(username=self._clean(row["owner"]))
             district = District.objects.get(name=self._clean(row["district"]))

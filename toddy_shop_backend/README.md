@@ -89,10 +89,4 @@ Remove a dependency:
 uv remove <package-name>
 ```
 
-Update requirements.txt:
-
-```bash
-uv export --frozen --output-file=requirements.txt
-```
-
 ---

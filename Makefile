@@ -4,7 +4,7 @@ help: ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
 setup: ## Initialize the project for local development (pre-commit, docker build, migrations)
-	uv sync
+	test -f toddy_shop_backend/.env || cp toddy_shop_backend/.env.example toddy_shop_backend/.env
 	uv tool run pre-commit install
 	docker compose up -d --build
 	docker compose exec backend uv run python manage.py migrate
