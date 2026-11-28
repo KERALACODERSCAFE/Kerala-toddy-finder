@@ -8,14 +8,12 @@ dependencies = [
     "django>=6.0.4",
     "django-environ>=0.13.0",
     "djangorestframework>=3.17.1",
-    "djangorestframework-simplejwt>=5.3.1",
     "django-filter>=24.0",
     "Pillow>=11.0.0",
     "drf-spectacular>=0.29.0",
     "whitenoise>=6.9.0",
     "gunicorn>=23.0.0",
     "psycopg[binary]>=3.1.18",
-    "django-import-export>=4.4.0",
     "django-cors-headers>=4.7.0",
 ]
 
@@ -30,3 +28,13 @@ ignore = ["E501"]  # line length is handled by ruff format
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-django>=4.14.0",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["tests.py", "test_*.py"]
