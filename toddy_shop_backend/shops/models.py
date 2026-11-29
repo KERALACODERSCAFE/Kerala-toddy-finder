@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -10,6 +12,73 @@ class District(models.Model):
     class Meta:
         db_table = "districts"
         ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Amenity(models.TextChoices):
+    """Fixed amenity codes. Stored as a JSON list on Shop."""
+
+    PARKING = "parking", "Parking"
+    WIFI = "wifi", "Free Wi-Fi"
+    AC_ROOM = "ac_room", "AC room"
+    OUTDOOR_SEATING = "outdoor_seating", "Open-air seating"
+    FAMILY_ROOM = "family_room", "Family room"
+    RESTROOMS = "restrooms", "Clean restrooms"
+    UPI = "upi", "UPI accepted"
+    CARD = "card", "Cards accepted"
+    BACKWATER_VIEW = "backwater_view", "Backwater view"
+
+
+def validate_amenities(value):
+    if not isinstance(value, list):
+        raise ValidationError("Amenities must be a list of codes.")
+    unknown = set(value) - set(Amenity.values)
+    if unknown:
+        raise ValidationError(f"Unknown amenities: {', '.join(sorted(unknown))}")
+
+
+class Shop(models.Model):
+    slug = models.SlugField(max_length=120, unique=True, help_text="Used in the shop's URL.")
+    name = models.CharField(max_length=120)
+    tagline = models.CharField(max_length=200, blank=True)
+    description = models.TextField(blank=True)
+
+    district = models.ForeignKey(District, on_delete=models.PROTECT, related_name="shops")
+    address = models.CharField(max_length=255)
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-90), MaxValueValidator(90)],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(-180), MaxValueValidator(180)],
+    )
+    phone = models.CharField(max_length=20, blank=True)
+    established_year = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    amenities = models.JSONField(default=list, blank=True, validators=[validate_amenities])
+    is_hygiene_verified = models.BooleanField(default=False)
+    is_published = models.BooleanField(default=False, help_text="Only published shops appear on the site.")
+
+    # Cached from approved reviews; maintained by reviews.services.
+    rating_avg = models.DecimalField(max_digits=3, decimal_places=2, default=0, editable=False)
+    review_count = models.PositiveIntegerField(default=0, editable=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "shops"
+        ordering = ["name"]
+        indexes = [models.Index(fields=["is_published", "district"])]
 
     def __str__(self):
         return self.name

@@ -1,6 +1,7 @@
+from django import forms
 from django.contrib import admin
 
-from .models import District
+from .models import Amenity, District, Shop
 
 
 @admin.register(District)
@@ -13,3 +14,33 @@ class DistrictAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class ShopAdminForm(forms.ModelForm):
+    amenities = forms.MultipleChoiceField(
+        choices=Amenity.choices,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = Shop
+        fields = "__all__"
+
+
+@admin.register(Shop)
+class ShopAdmin(admin.ModelAdmin):
+    form = ShopAdminForm
+    list_display = ["name", "district", "is_published", "is_hygiene_verified", "rating_avg", "review_count"]
+    list_filter = ["is_published", "is_hygiene_verified", "district"]
+    list_editable = ["is_published"]
+    search_fields = ["name", "address"]
+    prepopulated_fields = {"slug": ["name"]}
+    readonly_fields = ["rating_avg", "review_count", "created_at", "updated_at"]
+    fieldsets = [
+        (None, {"fields": ["name", "slug", "tagline", "description", "established_year"]}),
+        ("Location & contact", {"fields": ["district", "address", "latitude", "longitude", "phone"]}),
+        ("Listing", {"fields": ["amenities", "is_hygiene_verified", "is_published"]}),
+        ("Ratings (from approved reviews)", {"fields": ["rating_avg", "review_count"]}),
+        ("Timestamps", {"fields": ["created_at", "updated_at"], "classes": ["collapse"]}),
+    ]
