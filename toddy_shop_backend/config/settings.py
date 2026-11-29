@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     # Local
     "accounts",
+    "shops",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
