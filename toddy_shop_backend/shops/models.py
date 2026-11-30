@@ -106,3 +106,34 @@ class MenuItem(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.shop})"
+
+
+def shop_photo_path(instance, filename):
+    return f"shops/{instance.shop.slug}/{filename}"
+
+
+class ShopPhoto(models.Model):
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="photos")
+    image = models.ImageField(upload_to=shop_photo_path)
+    alt_text = models.CharField(max_length=200, blank=True)
+    is_cover = models.BooleanField(default=False, help_text="Shown on shop cards. One per shop.")
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = "shop_photos"
+        ordering = ["-is_cover", "sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["shop"],
+                condition=models.Q(is_cover=True),
+                name="one_cover_photo_per_shop",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Photo of {self.shop}"
+
+    def save(self, *args, **kwargs):
+        if self.is_cover:
+            ShopPhoto.objects.filter(shop_id=self.shop_id, is_cover=True).exclude(pk=self.pk).update(is_cover=False)
+        super().save(*args, **kwargs)
