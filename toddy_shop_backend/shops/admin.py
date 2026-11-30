@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib import admin
 
-from .models import Amenity, District, Shop
+from .models import Amenity, District, MenuItem, Shop
 
 
 @admin.register(District)
@@ -28,9 +28,16 @@ class ShopAdminForm(forms.ModelForm):
         fields = "__all__"
 
 
+class MenuItemInline(admin.TabularInline):
+    model = MenuItem
+    extra = 1
+    fields = ["category", "name", "description", "price", "is_available", "sort_order"]
+
+
 @admin.register(Shop)
 class ShopAdmin(admin.ModelAdmin):
     form = ShopAdminForm
+    inlines = [MenuItemInline]
     list_display = ["name", "district", "is_published", "is_hygiene_verified", "rating_avg", "review_count"]
     list_filter = ["is_published", "is_hygiene_verified", "district"]
     list_editable = ["is_published"]
