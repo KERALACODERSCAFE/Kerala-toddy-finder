@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 
 class District(models.Model):
@@ -83,6 +84,18 @@ class Shop(models.Model):
     def __str__(self):
         return self.name
 
+    def is_open_at(self, moment):
+        """Whether the shop is open at a timezone-aware datetime.
+
+        Iterates opening_hours in Python so a prefetched queryset is reused.
+        """
+        local = timezone.localtime(moment)
+        now = local.time()
+        return any(
+            window.weekday == local.weekday() and window.opens_at <= now < window.closes_at
+            for window in self.opening_hours.all()
+        )
+
 
 class MenuItem(models.Model):
     class Category(models.TextChoices):
@@ -137,3 +150,37 @@ class ShopPhoto(models.Model):
         if self.is_cover:
             ShopPhoto.objects.filter(shop_id=self.shop_id, is_cover=True).exclude(pk=self.pk).update(is_cover=False)
         super().save(*args, **kwargs)
+
+
+class OpeningHours(models.Model):
+    """One opening window on one weekday. No rows for a day means closed."""
+
+    class Weekday(models.IntegerChoices):
+        MONDAY = 0, "Monday"
+        TUESDAY = 1, "Tuesday"
+        WEDNESDAY = 2, "Wednesday"
+        THURSDAY = 3, "Thursday"
+        FRIDAY = 4, "Friday"
+        SATURDAY = 5, "Saturday"
+        SUNDAY = 6, "Sunday"
+
+    shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="opening_hours")
+    weekday = models.PositiveSmallIntegerField(choices=Weekday.choices)
+    opens_at = models.TimeField()
+    closes_at = models.TimeField()
+
+    class Meta:
+        db_table = "opening_hours"
+        verbose_name_plural = "opening hours"
+        ordering = ["weekday", "opens_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["shop", "weekday", "opens_at"], name="unique_opening_window"),
+            models.CheckConstraint(condition=models.Q(closes_at__gt=models.F("opens_at")), name="closes_after_opens"),
+        ]
+
+    def __str__(self):
+        return f"{self.get_weekday_display()} {self.opens_at:%H:%M}–{self.closes_at:%H:%M}"
+
+    def clean(self):
+        if self.opens_at and self.closes_at and self.closes_at <= self.opens_at:
+            raise ValidationError({"closes_at": "Closing time must be after opening time."})
