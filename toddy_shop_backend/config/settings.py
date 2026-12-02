@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     # Local
     "accounts",
     "shops",
+    "reviews",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
