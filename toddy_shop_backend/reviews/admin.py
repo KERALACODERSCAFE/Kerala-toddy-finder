@@ -1,5 +1,6 @@
 from django.contrib import admin
 
+from . import services
 from .models import Review
 
 
@@ -15,6 +16,20 @@ class ReviewAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         return False
 
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        services.refresh_shop_rating(obj.shop_id)
+
+    def delete_model(self, request, obj):
+        super().delete_model(request, obj)
+        services.refresh_shop_rating(obj.shop_id)
+
+    def delete_queryset(self, request, queryset):
+        shop_ids = set(queryset.values_list("shop_id", flat=True))
+        super().delete_queryset(request, queryset)
+        for shop_id in shop_ids:
+            services.refresh_shop_rating(shop_id)
+
     @admin.action(description="Approve selected reviews")
     def approve(self, request, queryset):
         self._set_status(request, queryset, Review.Status.APPROVED)
@@ -24,5 +39,5 @@ class ReviewAdmin(admin.ModelAdmin):
         self._set_status(request, queryset, Review.Status.REJECTED)
 
     def _set_status(self, request, queryset, status):
-        updated = queryset.update(status=status)
+        updated = services.set_review_status(queryset, status)
         self.message_user(request, f"{updated} review(s) marked {status}.")
