@@ -1,4 +1,4 @@
-.PHONY: help setup build up down restart logs migrate makemigrations shell collectstatic loaddata
+.PHONY: help setup build up down restart logs migrate makemigrations shell collectstatic seed
 
 help: ## Show this help message
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -38,5 +38,5 @@ shell: ## Open an interactive Django shell
 collectstatic: ## Collect static files for production/WhiteNoise
 	docker compose exec backend uv run python manage.py collectstatic --no-input
 
-loaddata: ## Load the initial core fixture data
-	docker compose exec backend uv run python manage.py loaddata core/fixtures/initial_data.json
+seed: ## Load fictional demo shops for local development
+	docker compose exec backend uv run python manage.py seed_demo
