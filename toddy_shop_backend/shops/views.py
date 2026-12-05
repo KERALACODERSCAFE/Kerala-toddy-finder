@@ -3,7 +3,7 @@ from rest_framework import generics
 
 from .filters import ShopFilter
 from .models import District, Shop
-from .serializers import DistrictSerializer, ShopListSerializer
+from .serializers import DistrictSerializer, ShopDetailSerializer, ShopListSerializer
 
 
 class DistrictListView(generics.ListAPIView):
@@ -31,3 +31,13 @@ class ShopListView(generics.ListAPIView):
 
     def get_queryset(self):
         return published_shops()
+
+
+class ShopDetailView(generics.RetrieveAPIView):
+    """A published shop with its photos, opening hours and menu."""
+
+    serializer_class = ShopDetailSerializer
+    lookup_field = "slug"
+
+    def get_queryset(self):
+        return published_shops().prefetch_related("menu_items")
