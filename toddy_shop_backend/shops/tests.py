@@ -1,9 +1,10 @@
+from datetime import time
 from decimal import Decimal
 
 import pytest
 from rest_framework.test import APIClient
 
-from shops.models import District, Shop, ShopPhoto
+from shops.models import District, MenuItem, OpeningHours, Shop, ShopPhoto
 
 
 @pytest.fixture
@@ -72,3 +73,43 @@ def test_shop_list_item_shape(api, shop):
     assert item["cover_photo"]["alt_text"] == "Front"
     assert item["cover_photo"]["image"].endswith("/media/shops/a.jpg")
     assert item["is_open_now"] is False
+
+
+def test_shop_list_query_count_does_not_grow_with_shops(api, district, django_assert_max_num_queries):
+    for i in range(10):
+        s = make_shop(district, f"shop-{i}")
+        ShopPhoto.objects.create(shop=s, image=f"shops/{i}.jpg", is_cover=True)
+        OpeningHours.objects.create(shop=s, weekday=0, opens_at=time(10), closes_at=time(22))
+
+    with django_assert_max_num_queries(5):
+        api.get("/api/v1/shops/")
+
+
+def test_shop_detail_includes_menu_hours_and_photos(api, shop):
+    MenuItem.objects.create(shop=shop, category="toddy", name="Sweet toddy", price=Decimal("60"))
+    OpeningHours.objects.create(shop=shop, weekday=6, opens_at=time(9), closes_at=time(22))
+    ShopPhoto.objects.create(shop=shop, image="shops/b.jpg")
+
+    res = api.get("/api/v1/shops/mullapanthal/")
+
+    assert res.status_code == 200
+    assert res.data["menu"] == [
+        {
+            "category": "toddy",
+            "category_label": "Toddy",
+            "name": "Sweet toddy",
+            "description": "",
+            "price": "60.00",
+            "is_available": True,
+        }
+    ]
+    assert res.data["opening_hours"] == [
+        {"weekday": 6, "weekday_label": "Sunday", "opens_at": "09:00:00", "closes_at": "22:00:00"}
+    ]
+    assert len(res.data["photos"]) == 1
+
+
+def test_shop_detail_404_for_unpublished(api, district):
+    make_shop(district, "draft", is_published=False)
+
+    assert api.get("/api/v1/shops/draft/").status_code == 404

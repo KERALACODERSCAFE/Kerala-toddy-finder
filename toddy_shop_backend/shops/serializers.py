@@ -2,7 +2,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Amenity, District, Shop, ShopPhoto
+from .models import Amenity, District, MenuItem, OpeningHours, Shop, ShopPhoto
 
 
 class DistrictSerializer(serializers.ModelSerializer):
@@ -67,3 +67,36 @@ class ShopListSerializer(serializers.ModelSerializer):
 
     def get_is_open_now(self, shop) -> bool:
         return shop.is_open_at(timezone.now())
+
+
+class OpeningHoursSerializer(serializers.ModelSerializer):
+    weekday_label = serializers.CharField(source="get_weekday_display")
+
+    class Meta:
+        model = OpeningHours
+        fields = ["weekday", "weekday_label", "opens_at", "closes_at"]
+
+
+class MenuItemSerializer(serializers.ModelSerializer):
+    category_label = serializers.CharField(source="get_category_display")
+
+    class Meta:
+        model = MenuItem
+        fields = ["category", "category_label", "name", "description", "price", "is_available"]
+
+
+class ShopDetailSerializer(ShopListSerializer):
+    photos = PhotoSerializer(many=True)
+    opening_hours = OpeningHoursSerializer(many=True)
+    menu = MenuItemSerializer(many=True, source="menu_items")
+
+    class Meta(ShopListSerializer.Meta):
+        fields = [
+            *ShopListSerializer.Meta.fields,
+            "description",
+            "phone",
+            "established_year",
+            "photos",
+            "opening_hours",
+            "menu",
+        ]
