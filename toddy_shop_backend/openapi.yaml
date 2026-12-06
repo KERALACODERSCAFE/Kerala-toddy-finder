@@ -1,0 +1,562 @@
+openapi: 3.0.3
+info:
+  title: Toddy Shop Finder API
+  version: 1.0.0
+  description: Public API for discovering Kerala toddy shops.
+paths:
+  /api/v1/districts/:
+    get:
+      operationId: districts_list
+      description: All 14 districts with the number of published shops in each.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - districts
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/District'
+          description: ''
+  /api/v1/shops/:
+    get:
+      operationId: shops_list
+      description: Published shops. Filter by district, search by name or place, order
+        by rating or name.
+      parameters:
+      - in: query
+        name: district
+        schema:
+          type: string
+      - in: query
+        name: hygiene_verified
+        schema:
+          type: boolean
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      tags:
+      - shops
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedShopListList'
+          description: ''
+  /api/v1/shops/{slug}/:
+    get:
+      operationId: shops_retrieve
+      description: A published shop with its photos, opening hours and menu.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - shops
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopDetail'
+          description: ''
+  /api/v1/shops/{slug}/reviews/:
+    get:
+      operationId: shops_reviews_list
+      description: Approved reviews for a shop. Anyone may submit one; it stays pending
+        until approved.
+      parameters:
+      - name: ordering
+        required: false
+        in: query
+        description: Which field to use when ordering the results.
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: search
+        required: false
+        in: query
+        description: A search term.
+        schema:
+          type: string
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - shops
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedReviewList'
+          description: ''
+    post:
+      operationId: shops_reviews_create
+      description: Approved reviews for a shop. Anyone may submit one; it stays pending
+        until approved.
+      parameters:
+      - in: path
+        name: slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - shops
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReviewRequest'
+        required: true
+      security:
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+          description: ''
+components:
+  schemas:
+    Amenity:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+      required:
+      - code
+      - label
+    CategoryEnum:
+      enum:
+      - toddy
+      - seafood
+      - meat
+      - sides
+      - other
+      type: string
+      description: |-
+        * `toddy` - Toddy
+        * `seafood` - Seafood
+        * `meat` - Meat
+        * `sides` - Sides
+        * `other` - Other
+    District:
+      type: object
+      properties:
+        slug:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 50
+        shop_count:
+          type: integer
+          readOnly: true
+      required:
+      - name
+      - shop_count
+      - slug
+    DistrictRef:
+      type: object
+      properties:
+        slug:
+          type: string
+          maxLength: 50
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 50
+      required:
+      - name
+      - slug
+    MenuItem:
+      type: object
+      properties:
+        category:
+          $ref: '#/components/schemas/CategoryEnum'
+        category_label:
+          type: string
+        name:
+          type: string
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 255
+        price:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
+          nullable: true
+          description: In rupees.
+        is_available:
+          type: boolean
+      required:
+      - category_label
+      - name
+    OpeningHours:
+      type: object
+      properties:
+        weekday:
+          allOf:
+          - $ref: '#/components/schemas/WeekdayEnum'
+          minimum: 0
+          maximum: 9223372036854775807
+        weekday_label:
+          type: string
+        opens_at:
+          type: string
+          format: time
+        closes_at:
+          type: string
+          format: time
+      required:
+      - closes_at
+      - opens_at
+      - weekday
+      - weekday_label
+    PaginatedReviewList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Review'
+    PaginatedShopListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShopList'
+    Photo:
+      type: object
+      properties:
+        image:
+          type: string
+          format: uri
+        alt_text:
+          type: string
+          maxLength: 200
+        is_cover:
+          type: boolean
+          description: Shown on shop cards. One per shop.
+      required:
+      - image
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        reviewer_name:
+          type: string
+          maxLength: 80
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+        body:
+          type: string
+          maxLength: 2000
+        status:
+          allOf:
+          - $ref: '#/components/schemas/StatusEnum'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body
+      - created_at
+      - id
+      - rating
+      - reviewer_name
+      - status
+    ReviewRequest:
+      type: object
+      properties:
+        reviewer_name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        rating:
+          type: integer
+          maximum: 5
+          minimum: 1
+        body:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - body
+      - rating
+      - reviewer_name
+    ShopDetail:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: Used in the shop's URL.
+          maxLength: 120
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 120
+        tagline:
+          type: string
+          maxLength: 200
+        district:
+          $ref: '#/components/schemas/DistrictRef'
+        address:
+          type: string
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        amenities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Amenity'
+          readOnly: true
+        is_hygiene_verified:
+          type: boolean
+        rating_avg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,2})?$
+          readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        is_open_now:
+          type: boolean
+          readOnly: true
+        cover_photo:
+          allOf:
+          - $ref: '#/components/schemas/Photo'
+          nullable: true
+          readOnly: true
+        description:
+          type: string
+        phone:
+          type: string
+          maxLength: 20
+        established_year:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 0
+          format: int64
+          nullable: true
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Photo'
+        opening_hours:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpeningHours'
+        menu:
+          type: array
+          items:
+            $ref: '#/components/schemas/MenuItem'
+      required:
+      - address
+      - amenities
+      - cover_photo
+      - district
+      - is_open_now
+      - menu
+      - name
+      - opening_hours
+      - photos
+      - rating_avg
+      - review_count
+      - slug
+    ShopList:
+      type: object
+      properties:
+        slug:
+          type: string
+          description: Used in the shop's URL.
+          maxLength: 120
+          pattern: ^[-a-zA-Z0-9_]+$
+        name:
+          type: string
+          maxLength: 120
+        tagline:
+          type: string
+          maxLength: 200
+        district:
+          $ref: '#/components/schemas/DistrictRef'
+        address:
+          type: string
+          maxLength: 255
+        latitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        longitude:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        amenities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Amenity'
+          readOnly: true
+        is_hygiene_verified:
+          type: boolean
+        rating_avg:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,1}(?:\.\d{0,2})?$
+          readOnly: true
+        review_count:
+          type: integer
+          readOnly: true
+        is_open_now:
+          type: boolean
+          readOnly: true
+        cover_photo:
+          allOf:
+          - $ref: '#/components/schemas/Photo'
+          nullable: true
+          readOnly: true
+      required:
+      - address
+      - amenities
+      - cover_photo
+      - district
+      - is_open_now
+      - name
+      - rating_avg
+      - review_count
+      - slug
+    StatusEnum:
+      enum:
+      - pending
+      - approved
+      - rejected
+      type: string
+      description: |-
+        * `pending` - Pending
+        * `approved` - Approved
+        * `rejected` - Rejected
+    WeekdayEnum:
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      type: integer
+      description: |-
+        * `0` - Monday
+        * `1` - Tuesday
+        * `2` - Wednesday
+        * `3` - Thursday
+        * `4` - Friday
+        * `5` - Saturday
+        * `6` - Sunday
