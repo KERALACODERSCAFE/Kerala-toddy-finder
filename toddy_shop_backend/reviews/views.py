@@ -21,6 +21,8 @@ class ShopReviewListCreateView(generics.ListCreateAPIView):
         return get_object_or_404(Shop, slug=self.kwargs["slug"], is_published=True)
 
     def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):  # schema generation has no URL kwargs
+            return Review.objects.none()
         return Review.objects.filter(shop=self.get_shop(), status=Review.Status.APPROVED)
 
     def perform_create(self, serializer):
