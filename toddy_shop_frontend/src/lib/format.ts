@@ -33,9 +33,15 @@ export function formatPrice(value: string | null | undefined) {
     return `₹${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
 }
 
+const MENU_ORDER = ["toddy", "seafood", "meat", "sides", "other"];
+
+/** Groups menu items by category, toddy first, in the order categories are defined in the API. */
 export function groupMenu(items: MenuItem[]) {
+    const sorted = [...items].sort(
+        (a, b) => MENU_ORDER.indexOf(a.category ?? "other") - MENU_ORDER.indexOf(b.category ?? "other"),
+    );
     const groups = new Map<string, MenuItem[]>();
-    for (const item of items) {
+    for (const item of sorted) {
         const list = groups.get(item.category_label) ?? [];
         list.push(item);
         groups.set(item.category_label, list);
