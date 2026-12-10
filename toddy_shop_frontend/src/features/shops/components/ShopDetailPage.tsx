@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { OpeningHours as Hours, Review, ShopDetail } from "@/lib/api/types";
+import { ReviewForm } from "./ReviewForm";
 import { coverImage, formatPrice, formatRating, formatTime, groupMenu, initials } from "@/lib/format";
 
 const AMENITY_ICONS: Record<string, string> = {
@@ -229,7 +230,7 @@ function Menu({ shop }: { shop: ShopDetail }) {
 // ─── Reviews ─────────────────────────────────────────────────────────────────
 const reviewDate = new Intl.DateTimeFormat("en-IN", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
-function Reviews({ reviews }: { reviews: Review[] }) {
+function Reviews({ slug, reviews }: { slug: string; reviews: Review[] }) {
     return (
         <section id="reviews">
             <h2 className="font-[family-name:var(--font-heading)] text-2xl text-primary font-semibold mb-6">
@@ -267,6 +268,7 @@ function Reviews({ reviews }: { reviews: Review[] }) {
                     </div>
                 ))}
             </div>
+            <ReviewForm slug={slug} />
         </section>
     );
 }
@@ -283,7 +285,7 @@ export function ShopDetailPage({ shop, reviews }: { shop: ShopDetail; reviews: R
                 <div className="lg:col-span-2">
                     <About shop={shop} />
                     <Menu shop={shop} />
-                    <Reviews reviews={reviews} />
+                    <Reviews slug={shop.slug} reviews={reviews} />
                 </div>
 
                 <div>
