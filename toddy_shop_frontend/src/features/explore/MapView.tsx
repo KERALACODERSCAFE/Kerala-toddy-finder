@@ -12,6 +12,8 @@ import {
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { LocateFixed } from "lucide-react";
+import type { ShopList } from "@/lib/api/types";
+import { formatRating } from "@/lib/format";
 
 // Fix default marker issue in Next.js
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,21 +26,17 @@ L.Icon.Default.mergeOptions({
     shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
 
-interface Shop {
-    id: number;
-    name: string;
-    locationName: string;
+/** A shop with known coordinates, ready to place on the map. */
+export interface MapShop {
+    shop: ShopList;
     position: [number, number];
-    description: string;
-    rating: number;
-    specialty: string;
 }
 
 interface MapViewProps {
-    shops: Shop[];
+    shops: MapShop[];
     activeCenter: [number, number] | null;
-    activeShopId: number | null;
-    onMarkerClick: (shopId: number) => void;
+    activeShopId: string | null;
+    onMarkerClick: (slug: string) => void;
     onLocateMe: (coords: [number, number]) => void;
 }
 // Custom hook helper to fly to active center smoothly
@@ -150,7 +148,7 @@ export default function MapView({
     onMarkerClick,
     onLocateMe,
 }: MapViewProps) {
-    const markerRefs = useRef<{ [key: number]: L.Marker | null }>({});
+    const markerRefs = useRef<{ [slug: string]: L.Marker | null }>({});
     const [userPosition, setUserPosition] = useState<[number, number] | null>(null);
 
     useEffect(() => {
@@ -202,16 +200,16 @@ export default function MapView({
                     </>
                 )}
 
-                {shops.map((shop) => (
+                {shops.map(({ shop, position }) => (
                     <Marker
-                        key={shop.id}
-                        position={shop.position}
+                        key={shop.slug}
+                        position={position}
                         ref={(el) => {
-                            markerRefs.current[shop.id] = el;
+                            markerRefs.current[shop.slug] = el;
                         }}
                         eventHandlers={{
                             click: () => {
-                                onMarkerClick(shop.id);
+                                onMarkerClick(shop.slug);
                             },
                         }}
                     >
@@ -221,17 +219,17 @@ export default function MapView({
                                     {shop.name}
                                 </h3>
                                 <p className="text-[10px] text-slate-500 font-medium mt-0.5">
-                                    📍 {shop.locationName}
+                                    📍 {shop.address}
                                 </p>
-                                <p className="text-xs text-slate-600 mt-2 leading-snug">
-                                    {shop.description}
-                                </p>
+                                {shop.tagline && (
+                                    <p className="text-xs text-slate-600 mt-2 leading-snug">{shop.tagline}</p>
+                                )}
                                 <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between">
                                     <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
-                                        {shop.specialty}
+                                        {shop.district.name}
                                     </span>
                                     <span className="text-xs font-bold text-emerald-700 flex items-center gap-0.5">
-                                        ★ {shop.rating}
+                                        {formatRating(shop) ? `★ ${formatRating(shop)}` : "New"}
                                     </span>
                                 </div>
                             </div>

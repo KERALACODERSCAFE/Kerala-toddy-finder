@@ -14,8 +14,6 @@ const nextConfig: NextConfig = {
                 port: apiUrl.port,
                 pathname: "/media/**",
             },
-            // Mock images still used by the explore page.
-            { protocol: "https", hostname: "flyriatravel.com", pathname: "/wp-content/**" },
         ],
     },
 };
