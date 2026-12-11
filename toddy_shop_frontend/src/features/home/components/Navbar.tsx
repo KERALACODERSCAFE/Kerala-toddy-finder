@@ -9,8 +9,6 @@ export default function Navbar() {
         { name: "Home", href: "/" },
         { name: "Explore Map", href: "/explore" },
         { name: "Districts", href: "/#districts" },
-        { name: "Community", href: "/community" },
-        { name: "About", href: "/about" },
     ];
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const [isScrolled, setIsScrolled] = useState(false);

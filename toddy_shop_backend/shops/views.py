@@ -1,5 +1,6 @@
 from django.db.models import Count, Q
 from rest_framework import generics
+from rest_framework.pagination import PageNumberPagination
 
 from .filters import ShopFilter
 from .models import District, Shop
@@ -20,10 +21,16 @@ def published_shops():
     )
 
 
+class ShopPagination(PageNumberPagination):
+    page_size_query_param = "page_size"
+    max_page_size = 100
+
+
 class ShopListView(generics.ListAPIView):
     """Published shops. Filter by district, search by name or place, order by rating or name."""
 
     serializer_class = ShopListSerializer
+    pagination_class = ShopPagination
     filterset_class = ShopFilter
     search_fields = ["name", "tagline", "address"]
     ordering_fields = ["rating_avg", "review_count", "name"]

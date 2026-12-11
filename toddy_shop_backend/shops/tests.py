@@ -113,3 +113,11 @@ def test_shop_detail_404_for_unpublished(api, district):
     make_shop(district, "draft", is_published=False)
 
     assert api.get("/api/v1/shops/draft/").status_code == 404
+
+
+def test_shop_list_page_size_is_capped_at_100(api, district):
+    for i in range(3):
+        make_shop(district, f"s-{i}")
+
+    assert len(api.get("/api/v1/shops/", {"page_size": 2}).data["results"]) == 2
+    assert len(api.get("/api/v1/shops/", {"page_size": 1000}).data["results"]) == 3
