@@ -6,10 +6,6 @@ export function Footer() {
     const navLinks = [
         { name: "Home", href: "/" },
         { name: "Explore", href: "/explore" },
-        { name: "Blog", href: "/blog" },
-        { name: "Community", href: "/community" },
-        { name: "Privacy", href: "/privacy" },
-        { name: "TnC", href: "/terms" },
     ];
 
     return (
