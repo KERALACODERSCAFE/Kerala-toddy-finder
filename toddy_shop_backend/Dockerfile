@@ -18,6 +18,10 @@ RUN uv sync --frozen
 # Copy the rest of the application code
 COPY . .
 
+# WhiteNoise serves hashed static files from STATIC_ROOT; without this the admin
+# returns 500 when DEBUG is off.
+RUN python manage.py collectstatic --no-input
+
 # Expose port
 EXPOSE 8000
 
