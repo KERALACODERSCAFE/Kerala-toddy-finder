@@ -23,13 +23,15 @@ Toddy Shop Finder is a centralized, community-driven discovery platform for auth
 
 ## Key Features
 
-*   **Shop Discovery by Location:** Find local shops with map accuracy.
-*   **Ratings & Reviews:** Authenticated community reviews to guide visits.
-*   **Signature Flavors:** Highlight mouth-watering dishes unique to each shop.
-*   **Hygiene Indicators:** Standardized grading for a clean dining experience.
-*   **Photo Sharing:** Share photos of the ambiance, food, and experience.
-*   **Tourist-Friendly Information:** Curated guides and information for global travelers.
-*   **Favorites & Recommendations:** Personalize lists and get custom recommendations.
+**Available now (v1)**
+
+*   **Shop discovery by district:** Browse every listed shop on a map or by district, and search by name or place.
+*   **Shop pages:** Menu with prices, weekly opening hours with a live "Open now" status, amenities, photos and location.
+*   **Hygiene indicator:** Shops checked by the team carry a "Hygiene Verified" badge.
+*   **Moderated reviews:** Visitors leave a 1–5 star review without signing up; it is published after a moderator approves it.
+*   **Admin for data entry:** Staff add shops, menus, hours and photos, and moderate reviews, in the Django admin.
+
+**On the roadmap:** user accounts and favorites, review photos, "near me" search, shop-owner accounts and the community hub. See the [open issues](https://github.com/KERALACODERSCAFE/Kerala-toddy-finder/issues) to help build them.
 
 ---
 
@@ -63,29 +65,39 @@ graph LR
 
 ## Development Setup
 
-### Frontend Setup
+**Requirements:** Python 3.12+, [uv](https://docs.astral.sh/uv/getting-started/installation/), Node.js 20.9+ and npm. Docker is optional.
+
+### Quick start (no Docker)
+
+Run each command in its own terminal from the repository root:
 
 ```bash
-# Navigate to the frontend directory
-cd toddy_shop_frontend
-
-# Install dependencies
-npm install
-
-# Run the local development server (accessible at http://localhost:3000)
-npm run dev
+make backend    # API on http://localhost:8000 (SQLite, with fictional demo shops)
+make frontend   # Website on http://localhost:3000
 ```
 
-### Backend Setup
-
-The backend uses a Docker-first setup (Django + PostgreSQL).
+Create an admin account to enter data and moderate reviews at http://localhost:8000/admin/:
 
 ```bash
-# Set up the development environment (builds Docker images, runs migrations, etc.)
-make setup
+cd toddy_shop_backend && uv run python manage.py createsuperuser
 ```
 
-For more detailed backend setup instructions, please see [CONTRIBUTING.md](CONTRIBUTING.md#django-backend-docker-first-setup).
+### With Docker (PostgreSQL)
+
+```bash
+make setup      # builds images, starts Postgres and the API, runs migrations
+make seed       # optional: load the demo shops
+```
+
+### Useful commands
+
+| Command | What it does |
+| :--- | :--- |
+| `make test` | Lint and test the backend, lint the frontend (the same checks as CI) |
+| `make schema` | Regenerate `toddy_shop_backend/openapi.yaml` after changing the API |
+| `make help` | List every target |
+
+API documentation is served at http://localhost:8000/api/v1/docs/.
 
 ---
 
@@ -93,48 +105,28 @@ For more detailed backend setup instructions, please see [CONTRIBUTING.md](CONTR
 
 The project is split into separate frontend and backend codebases.
 
-### Frontend (Next.js 16.2.4 + Tailwind CSS)
+### Frontend (Next.js 16 + Tailwind CSS)
 
 ```bash
-toddy_shop_frontend/
-├── src/
-│   ├── app/                    # Next.js App Router Pages
-│   │   ├── layout.tsx           # Global Shell (Fonts, Navbar, Footer, Mobile Navigation)
-│   │   ├── page.tsx             # Landing Page
-│   │   ├── explore/             # Map-based Shop Explorer
-│   │   ├── community/           # Heritage Hub & Community Feed
-│   │   ├── shops/[id]/          # Shop details page
-│   │   └── admin/               # Management panel
-│   ├── components/              # Modular UI Components
-│   │   ├── layout/              # Navbars, footers, mobile panels
-│   │   ├── home/                # Hero, signature dishes, district explorer
-│   │   └── ui/                  # Reusable components (ShopCard, LeafChip)
-│   └── lib/                     # Data Stores & Constants (Shops, Districts, Stories)
-├── next.config.ts
-├── tailwind.config.ts
-└── package.json
+toddy_shop_frontend/src/
+├── app/                      # App Router pages
+│   ├── page.tsx              # Home: hero, district explorer, featured shops
+│   ├── explore/              # Full-screen map with search and filters
+│   └── shops/[slug]/         # Shop page: menu, hours, reviews, review form
+├── features/                 # UI grouped by feature (home, explore, shops)
+├── components/layout/        # Navbar and footer
+└── lib/
+    ├── api/                  # Typed API client and types (mirror openapi.yaml)
+    └── format.ts             # Rating, price, time and menu helpers
 ```
 
-### Frontend Pages & Navigation
+Set `NEXT_PUBLIC_API_URL` (see `toddy_shop_frontend/.env.example`) to point the site at a different API.
 
-```mermaid
-graph LR
-    Home["Home (/)"] --> Explore["Explore (/explore)"] --> Community["Community (/community)"] --> ShopDetails["Shop Details (/shops/:id)"] --> Admin["Admin Panel (/admin)"]
-
-    style Home fill:#1e5631,stroke:#003e1c,stroke-width:2px,color:#fff
-    style Explore fill:#1e5631,stroke:#003e1c,stroke-width:2px,color:#fff
-    style Community fill:#1e5631,stroke:#003e1c,stroke-width:2px,color:#fff
-    style ShopDetails fill:#ffb148,stroke:#855300,stroke-width:2px,color:#000
-    style Admin fill:#eee,stroke:#999,stroke-width:1px,color:#666
-```
-
-| Route | Page / Section | Description |
+| Route | Page | Data |
 | :--- | :--- | :--- |
-| `/` | Landing Page | Immersive hero search, featured shops, interactive district explorer, signature flavors gallery, step-by-step how it works, and CTA sections. |
-| `/explore` | Map Explorer | Fullscreen interactive map with floating search, custom shop markers, and a side-drawer recommending top picks. |
-| `/community` | Heritage Hub | Cultural stories feed, bento-grid dish gallery, top connoisseurs leaderboard, and join CTA. |
-| `/shops/[id]` | Shop Details | Profile of a specific shop showing reviews, menu highlights, and location (mocked/ready for API). |
-| `/admin` | Admin Panel | Management interface for shop verifications and moderating reviews (mocked/ready for API). |
+| `/` | Home | Districts with shop counts, top-rated shops |
+| `/explore` | Map explorer | All published shops; filters by rating, district and hygiene. `?district=<slug>` preselects a district |
+| `/shops/[slug]` | Shop page | Shop detail and approved reviews; visitors can submit a review |
 
 ### Design System
 
@@ -198,79 +190,44 @@ graph LR
 
 ---
 
-## Backend Architecture (Django >=6.0.4 + PostgreSQL)
+## Backend Architecture (Django + Django REST Framework + PostgreSQL)
 
 ```bash
 toddy_shop_backend/
-├── config/                      # Django project configuration & entrypoints
-├── common/                      # Shared middleware, exception handling, custom response wrappers
-├── core/                        # Reference/Master data views, serializers, and migrations
-└── shops/                       # Transactional models (ToddyShop, Licenses, Food Mappings)
+├── config/        # Settings (all from environment variables), URLs, WSGI/ASGI
+├── accounts/      # Admin-only custom User model
+├── shops/         # District, Shop, MenuItem, ShopPhoto, OpeningHours; list/detail API
+├── reviews/       # Review model, moderation, rating service; review API
+└── openapi.yaml   # Generated API contract, checked in CI
 ```
 
-### Architecture & Module Design
+| Model | Purpose |
+| :--- | :--- |
+| `District` | Kerala's 14 districts, created by a data migration |
+| `Shop` | A toddy shop in one district. Hidden until `is_published`. Caches `rating_avg` and `review_count` |
+| `MenuItem` | Menu entry with a fixed category (toddy, seafood, meat, sides, other) and optional price |
+| `ShopPhoto` | Shop photo; at most one cover photo per shop |
+| `OpeningHours` | One opening window per row; a day with no rows is closed |
+| `Review` | Anonymous 1–5 star review. `pending` until a moderator approves it |
+| `User` | Staff accounts for the Django admin; there are no public accounts yet |
 
-We adopt a strict Layered Domain Architecture to isolate master data from business transactions.
+### API (`/api/v1/`)
 
-```mermaid
-graph LR
-    subgraph config [Config Layer]
-        C[Settings & URLs]
-    end
-    subgraph common [Common Infrastructure]
-        M[Middleware]
-        E[Exceptions]
-        R[Responses]
-    end
-    subgraph core [Core Domain]
-        D[Districts & Places]
-        FC[Food Categories]
-        L[License Types]
-    end
-    subgraph shops [Shops Domain]
-        S[Toddy Shop Profiles]
-        SF[Shop-Food Mapping]
-        SO[Shop Operations]
-    end
-
-    shops --> core
-    shops --> common
-    core --> common
-    config --> shops
-    config --> core
-
-    style config fill:#eee,stroke:#999
-    style common fill:#f5f5f5,stroke:#ccc
-    style core fill:#e2eeda,stroke:#1e5631,stroke-width:2px,color:#1e5631
-    style shops fill:#fbf0db,stroke:#ffb148,stroke-width:2px,color:#855300
-```
-
-### Module Breakdown
-
-```mermaid
-graph LR
-    config[config<br>System Orchestration] --> shops[shops<br>Transactional Domain] --> core[core<br>Master/Reference Data] --> common[common<br>Shared Infrastructure]
-
-    style config fill:#eee,stroke:#999,stroke-width:1px,color:#000
-    style shops fill:#fbf0db,stroke:#ffb148,stroke-width:2px,color:#855300
-    style core fill:#e2eeda,stroke:#1e5631,stroke-width:2px,color:#1e5631
-    style common fill:#f5f5f5,stroke:#ccc,stroke-width:1px,color:#000
-```
-
-| Module | Core Responsibility | Key Components |
-| :--- | :--- | :--- |
-| **`core`** | Master / Reference Data | Districts, Places, Food & Shop Categories, Facilities, Hygiene Tags, Rating Types, License Types. |
-| **`shops`** | Transactional Domain | Toddy Shop management, active License validation, Shop-to-Food mappings, user reviews, and check-ins. |
-| **`common`** | Shared Infrastructure | Centralized Exception Handling, request Middleware, Pagination, standard JSON API formatting. |
-| **`config`** | System Orchestration | Django settings, base urls, ASGI/WSGI entry-points. |
+| Endpoint | Description |
+| :--- | :--- |
+| `GET /districts/` | All districts with published shop counts |
+| `GET /shops/` | Published shops. `?district=`, `?search=`, `?hygiene_verified=`, `?ordering=`, `?page_size=` (max 100) |
+| `GET /shops/{slug}/` | Shop with photos, opening hours and menu |
+| `GET /shops/{slug}/reviews/` | Approved reviews |
+| `POST /shops/{slug}/reviews/` | Submit a review for moderation (rate-limited per IP) |
 
 ### Development Rules
 
-*   Business logic must be encapsulated inside `views.py`.
-*   Input validation is mandatory for all endpoints.
-*   Always use the common response wrapper.
-*   Handle all errors using the centralized exception handler.
-*   Ensure important transactions and events are properly logged.
+*   **The API contract is `openapi.yaml`.** Run `make schema` after any API change and commit the result; CI fails if it is out of date. Update `toddy_shop_frontend/src/lib/api/types.ts` to match.
+*   **Keep views thin.** Put logic that writes more than one model in a `services.py` (see `reviews/services.py`).
+*   **Add a test with every endpoint or service change.** Tests live next to the code in `tests.py` and run with `pytest`.
+*   **Commit migrations with model changes.** CI fails on missing migrations.
+*   **Configuration comes from environment variables** (see `toddy_shop_backend/.env.example`), never hardcoded.
 
 ---
 
