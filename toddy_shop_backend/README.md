@@ -1,92 +1,59 @@
-# Toddy Shop Backend (DRF)
+# Toddy Shop Finder: Backend
 
-This backend uses [uv](https://docs.astral.sh/uv/) for dependency and environment management.
-
-## Prerequisites
-
-- Python 3.12+
-- uv installed
-
-## Install UV
-
-Install uv based on your platform by following the instructions here:
-
-https://docs.astral.sh/uv/getting-started/installation
-
+Django + Django REST Framework API, managed with [uv](https://docs.astral.sh/uv/).
 
 ## Setup
 
-After cloning the repository,
-
-Copy the `.env.example` file to `.env` and update the environment variables as needed after that run these commands from the backend folder:
-
 ```bash
 cd toddy_shop_backend
-uv venv
-```
-
-This creates a virtual environment in `.venv` in the backend folder.
-
-```bash
-source .venv/bin/activate  # macOS/Linux
-
-# On Windows use `.venv\Scripts\activate`
-```
-
-This activates the virtual environment.
-
-Then install dependencies:
-
-```bash
-uv sync
-```
-
-## Run The Project
-
-Apply migrations:
-
-```bash
-uv run python manage.py migrate
-```
-
-
-Load the initial fixture data to populate required lookup and master tables:
-```bash
-uv run python manage.py loaddata core/fixtures/initial_data.json
-```
-This Ensures the following database has essential default data
-
-
-Or You can run one line command
-
-```bash
-uv run python manage.py migrate && uv run python manage.py loaddata core/fixtures/initial_data.json
-```
-
-Start development server:
-
-```bash
+cp .env.example .env              # defaults work for local development
+uv sync                           # creates .venv and installs dependencies
+uv run python manage.py migrate   # creates tables and the 14 districts
+uv run python manage.py seed_demo # optional: fictional demo shops
+uv run python manage.py createsuperuser
 uv run python manage.py runserver
 ```
 
-Run Django checks:
+- API: http://localhost:8000/api/v1/
+- API docs: http://localhost:8000/api/v1/docs/
+- Admin (data entry and review moderation): http://localhost:8000/admin/
+
+Without `DATABASE_URL` the API uses SQLite. Set it to a Postgres URL to use Postgres; docker-compose does this for you.
+
+## Checks
 
 ```bash
-uv run python manage.py check
+uv run pytest -q                                   # tests
+uvx ruff@0.8.4 check . && uvx ruff@0.8.4 format .  # lint and format
+uv run python manage.py makemigrations --check     # no missing migrations
 ```
 
-## Dependency Workflow
-
-Add a dependency:
+After changing a serializer, view or URL, regenerate the API contract and commit it:
 
 ```bash
-uv add <package-name>
+uv run python manage.py spectacular --validate --fail-on-warn --file openapi.yaml
 ```
 
-Remove a dependency:
+## Configuration
+
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `DEBUG` | `False` | Development mode; also serves uploaded media |
+| `SECRET_KEY` | random per process | Set a fixed value in every deployed environment |
+| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Hostnames the API answers to |
+| `DATABASE_URL` | SQLite file | e.g. `postgres://user:pass@host:5432/db` |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | Frontend origins allowed to call the API |
+| `CSRF_TRUSTED_ORIGINS` | empty | Needed for the admin behind HTTPS on another host |
+| `REVIEW_SUBMIT_RATE` | `5/hour` | Review submissions allowed per client IP |
+| `NUM_PROXIES` | unset | Reverse proxies in front of the app, so throttling sees the real IP |
+| `LOG_LEVEL` | `INFO` | Root log level |
+
+## Dependencies
 
 ```bash
-uv remove <package-name>
+uv add <package>          # runtime dependency
+uv add --dev <package>    # development-only dependency
+uv remove <package>
 ```
 
----
+Commit both `pyproject.toml` and `uv.lock`.
