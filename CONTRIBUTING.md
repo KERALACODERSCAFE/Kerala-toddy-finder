@@ -9,44 +9,22 @@ Thank you for your interest in contributing to the Kerala Toddy Finder project! 
 - **npm** 9 or higher recommended (typical for current Node 20+ installs)
 
 ## Setup Instructions
-### Django Backend (Docker-First Setup)
-The backend runs with **Docker** (Django + PostgreSQL), so no local database install is needed.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/KERALACODERSCAFE/Kerala-toddy-finder.git
-   cd Kerala-toddy-finder
-   ```
+Follow the [Development Setup](README.md#development-setup) in the README. In short:
 
-2. Set up the development environment:
-   This single command will install `pre-commit` hooks, build the Docker images, run database migrations, and collect static files.
-   ```bash
-   make setup
-   ```
+```bash
+make backend    # API on http://localhost:8000 with demo data
+make frontend   # website on http://localhost:3000
+```
 
-3. The API will now be available at `http://localhost:8000`.
-
-*Note: If you need to add dependencies, run `docker-compose exec backend uv add <package>` and it will automatically update `pyproject.toml` and `uv.lock`.*
-
-### Node.js Frontend
-1. Navigate to the frontend directory:
-   ```bash
-   cd toddy_shop_frontend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Start the development server:
-   ```bash
-   npm run dev
-   ```
-
-   For a production build locally, run `npm run build` then `npm start` (`next start`).
+Backend details (configuration, checks, dependencies) are in [toddy_shop_backend/README.md](toddy_shop_backend/README.md).
 
 ## Code Standards
-- **Python**: Follow [PEP 8](https://www.python.org/dev/peps/pep-0008/). We use `flake8` for linting and `pre-commit` hooks to ensure standards are met before committing.
-- **JavaScript/TypeScript**: Use [Prettier](https://prettier.io/) for code formatting.
+- **Python**: [ruff](https://docs.astral.sh/ruff/) handles linting and formatting. Install the hooks with `uv tool run pre-commit install` so they run on every commit.
+- **TypeScript**: `npx eslint . --max-warnings 0` must pass in `toddy_shop_frontend`.
+- **Tests**: add or update a test with every backend change. Run `make test` before opening a pull request; CI runs the same checks.
+- **API changes**: run `make schema` and commit `openapi.yaml`, then update `toddy_shop_frontend/src/lib/api/types.ts` to match.
+- **Commits**: use [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `docs:`, `test:`), one logical change per commit.
 
 ## Dependency Management & Dependabot
 To ensure our dependencies remain secure and up to date, this project utilizes **Dependabot**.
