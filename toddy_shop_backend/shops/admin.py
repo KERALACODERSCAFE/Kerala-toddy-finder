@@ -1,99 +1,64 @@
+from django import forms
 from django.contrib import admin
-from import_export.admin import ImportExportModelAdmin
 
-from core.models import District, Place
-
-from .models import (
-    ShopFoodItem,
-    ShopLicense,
-    ShopMedia,
-    ShopRating,
-    ShopReview,
-    ToddyShop,
-)
-from .resources import ToddyShopResource
+from .models import Amenity, District, MenuItem, OpeningHours, Shop, ShopPhoto
 
 
-class ShopLicenseInline(admin.StackedInline):
-    model = ShopLicense
-    extra = 0
+@admin.register(District)
+class DistrictAdmin(admin.ModelAdmin):
+    list_display = ["name", "slug"]
+    readonly_fields = ["name", "slug"]
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
-class ShopFoodItemInline(admin.TabularInline):
-    model = ShopFoodItem
-    extra = 0
-    autocomplete_fields = ["food_item"]
+class ShopAdminForm(forms.ModelForm):
+    amenities = forms.MultipleChoiceField(
+        choices=Amenity.choices,
+        required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = Shop
+        fields = "__all__"
 
 
-@admin.register(ToddyShop)
-class ToddyShopAdmin(ImportExportModelAdmin):
-    resource_class = ToddyShopResource
-    list_display = ["id", "name", "owner", "category", "place", "status", "created_at"]
-    list_filter = ["status", "category", "place__district"]
-    search_fields = ["name", "owner__username", "address"]
-    filter_horizontal = ["facilities", "hygiene_tags"]
-    inlines = [ShopLicenseInline, ShopFoodItemInline]
-    readonly_fields = ["created_at", "updated_at"]
-    autocomplete_fields = ["owner", "place", "category", "status"]
-
-    def save_model(self, request, obj, form, change):
-        place_name = form.data.get("place_name")
-        district_id = form.data.get("district")
-        if place_name and district_id:
-            district = District.objects.get(id=district_id)
-            place, _ = Place.objects.get_or_create(
-                name=place_name,
-                district=district,
-                defaults={
-                    "latitude": form.data.get("latitude") or None,
-                    "longitude": form.data.get("longitude") or None,
-                },
-            )
-            obj.place = place
-        super().save_model(request, obj, form, change)
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).select_related("owner", "category", "place__district", "status")
+class MenuItemInline(admin.TabularInline):
+    model = MenuItem
+    extra = 1
+    fields = ["category", "name", "description", "price", "is_available", "sort_order"]
 
 
-@admin.register(ShopLicense)
-class ShopLicenseAdmin(admin.ModelAdmin):
-    list_display = [
-        "id",
-        "shop",
-        "license_number",
-        "license_type",
-        "license_status",
-        "expiry_date",
+class OpeningHoursInline(admin.TabularInline):
+    model = OpeningHours
+    extra = 1
+
+
+class ShopPhotoInline(admin.TabularInline):
+    model = ShopPhoto
+    extra = 1
+    fields = ["image", "alt_text", "is_cover", "sort_order"]
+
+
+@admin.register(Shop)
+class ShopAdmin(admin.ModelAdmin):
+    form = ShopAdminForm
+    inlines = [OpeningHoursInline, ShopPhotoInline, MenuItemInline]
+    list_display = ["name", "district", "is_published", "is_hygiene_verified", "rating_avg", "review_count"]
+    list_filter = ["is_published", "is_hygiene_verified", "district"]
+    list_editable = ["is_published"]
+    search_fields = ["name", "address"]
+    prepopulated_fields = {"slug": ["name"]}
+    readonly_fields = ["rating_avg", "review_count", "created_at", "updated_at"]
+    fieldsets = [
+        (None, {"fields": ["name", "slug", "tagline", "description", "established_year"]}),
+        ("Location & contact", {"fields": ["district", "address", "latitude", "longitude", "phone"]}),
+        ("Listing", {"fields": ["amenities", "is_hygiene_verified", "is_published"]}),
+        ("Ratings (from approved reviews)", {"fields": ["rating_avg", "review_count"]}),
+        ("Timestamps", {"fields": ["created_at", "updated_at"], "classes": ["collapse"]}),
     ]
-    list_filter = ["license_status", "license_type"]
-    search_fields = ["license_number", "shop__name"]
-
-
-@admin.register(ShopFoodItem)
-class ShopFoodItemAdmin(admin.ModelAdmin):
-    list_display = ["id", "shop", "food_item", "price", "is_available"]
-    list_filter = ["is_available", "food_item__food_category"]
-    search_fields = ["shop__name", "food_item__name"]
-
-
-@admin.register(ShopMedia)
-class ShopMediaAdmin(admin.ModelAdmin):
-    list_display = ["id", "shop", "media_type", "uploaded_by", "created_at"]
-    list_filter = ["media_type"]
-    search_fields = ["shop__name"]
-
-
-@admin.register(ShopReview)
-class ShopReviewAdmin(admin.ModelAdmin):
-    list_display = ["id", "shop", "user", "category", "status", "created_at"]
-    list_filter = ["status", "category"]
-    search_fields = ["shop__name", "user__username", "body"]
-    readonly_fields = ["created_at", "updated_at"]
-
-
-@admin.register(ShopRating)
-class ShopRatingAdmin(admin.ModelAdmin):
-    list_display = ["id", "shop", "user", "rating_type", "score", "created_at"]
-    list_filter = ["rating_type", "score"]
-    search_fields = ["shop__name", "user__username"]

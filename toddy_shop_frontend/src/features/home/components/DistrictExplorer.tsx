@@ -1,15 +1,39 @@
 "use client";
 import Image from "next/image";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { getShops } from "@/lib/api/client";
+import type { District, ShopList } from "@/lib/api/types";
+import { coverImage, formatRating } from "@/lib/format";
 import keralaPaths from "./kerala-paths.json";
 const DISTRICTS = keralaPaths.map((p) => p.name).sort();
-const MOCK_SHOPS = [
-    { id: 1, title: "Heritage", rating: "4.2", tags: "Family Dining" },
-    { id: 2, title: "Heritage", rating: "4.2", tags: "Family Dining" },
-    { id: 3, title: "Heritage", rating: "4.2", tags: "Family Dining" },
-];
-export function DistrictExplorer() {
+
+function shopCountLabel(count: number | undefined) {
+    if (count === undefined) return "";
+    return count === 1 ? "1 shop" : `${count} shops`;
+}
+
+export function DistrictExplorer({ districts }: { districts: District[] }) {
+    const byName = new Map(districts.map((d) => [d.name, d]));
     const [activeDistrict, setActiveDistrict] = useState("Alappuzha");
+    const [shopsBySlug, setShopsBySlug] = useState<Record<string, ShopList[]>>({});
+
+    // Load the top shops of the expanded district once, then keep them.
+    const activeSlug = byName.get(activeDistrict)?.slug;
+    const activeLoaded = activeSlug !== undefined && activeSlug in shopsBySlug;
+    useEffect(() => {
+        if (!activeSlug || activeLoaded) return;
+        let cancelled = false;
+        getShops({ district: activeSlug, ordering: "-rating_avg", page_size: 6 })
+            .then((page) => page.results)
+            .catch(() => [])
+            .then((shops) => {
+                if (!cancelled) setShopsBySlug((prev) => ({ ...prev, [activeSlug]: shops }));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [activeSlug, activeLoaded]);
     const [hoveredDistrict, setHoveredDistrict] = useState<string | null>(null);
     const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
     const [page, setPage] = useState(0);
@@ -93,7 +117,7 @@ export function DistrictExplorer() {
                             </span>{" "}
                             <span className="text-xs font-bold mt-1 px-2 py-1 bg-sky-50 text-sky-500 rounded-md">
                                 {" "}
-                                150 Shops{" "}
+                                {shopCountLabel(byName.get(hoveredDistrict)?.shop_count)}{" "}
                             </span>{" "}
                             {/* Tooltip Arrow */}{" "}
                             <div className="absolute bottom-[-6.5px] left-1/2 transform -translate-x-1/2 w-3 h-3 bg-white border-b-2 border-r-2 border-sky-500 rotate-45"></div>{" "}
@@ -166,17 +190,19 @@ export function DistrictExplorer() {
                                             </span>{" "}
                                             <span className="text-xs text-stone-400 font-medium mt-1">
                                                 {" "}
-                                                12 Top Rating • 150 Shops{" "}
+                                                {shopCountLabel(byName.get(district)?.shop_count)}{" "}
                                             </span>{" "}
                                         </div>{" "}
-                                        <button className="bg-primary text-white px-5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 hover:bg-primary/90 transition-colors">
-                                            {" "}
-                                            View all{" "}
+                                        <Link
+                                            href={`/explore?district=${byName.get(district)?.slug ?? ""}`}
+                                            onClick={(e) => e.stopPropagation()}
+                                            className="bg-primary text-white px-5 py-2 rounded-lg text-xs font-bold flex items-center gap-2 hover:bg-primary/90 transition-colors"
+                                        >
+                                            View all
                                             <span className="material-symbols-outlined text-[14px]">
-                                                {" "}
-                                                arrow_forward{" "}
-                                            </span>{" "}
-                                        </button>{" "}
+                                                arrow_forward
+                                            </span>
+                                        </Link>
                                     </div>{" "}
                                     {/* Expanded Content (Cards) */}{" "}
                                     <div
@@ -185,72 +211,70 @@ export function DistrictExplorer() {
                                         {" "}
                                         <div className="flex gap-4 overflow-x-auto pb-4 pt-2 snap-x hide-scrollbar ">
                                             {" "}
-                                            {MOCK_SHOPS.map((shop) => (
-                                                <div
-                                                    key={shop.id}
-                                                    className="min-w-[240px] bg-white rounded-xl overflow-hidden border border-stone-200 shadow-sm snap-start group cursor-pointer hover:shadow-md transition-all"
-                                                >
-                                                    {" "}
-                                                    <div className="relative h-[140px] w-full bg-stone-100">
-                                                        {" "}
-                                                        <Image
-                                                            src="/kerala-hero.png"
-                                                            alt="Shop"
-                                                            fill
-                                                            className="object-cover group-hover:scale-105 transition-transform duration-500"
-                                                        />{" "}
-                                                        <div className="absolute top-3 right-3 bg-red-500 text-white text-[10px] font-bold px-2 py-1 rounded">
-                                                            {" "}
-                                                            Popular{" "}
-                                                        </div>{" "}
-                                                    </div>{" "}
-                                                    <div className="p-4">
-                                                        {" "}
-                                                        <div className="flex justify-between items-start mb-2">
-                                                            {" "}
-                                                            <span className="font-bold text-stone-800">
-                                                                {" "}
-                                                                {
-                                                                    shop.title
-                                                                }{" "}
-                                                            </span>{" "}
-                                                            <span className="material-symbols-outlined text-stone-400 text-[18px]">
-                                                                {" "}
-                                                                arrow_forward{" "}
-                                                            </span>{" "}
-                                                        </div>{" "}
-                                                        <span className="text-xs text-stone-500 bg-stone-100 px-2 py-1 rounded-md mb-3 inline-block">
-                                                            {" "}
-                                                            our Village{" "}
-                                                        </span>{" "}
-                                                        <p className="text-[11px] text-stone-400 leading-tight mb-4">
-                                                            {" "}
-                                                            The overall rating
-                                                            is based on verified
-                                                            reviews and food
-                                                            quality.{" "}
-                                                        </p>{" "}
-                                                        <div className="flex items-center justify-between pt-3 border-t border-stone-100">
-                                                            {" "}
-                                                            <span className="text-xs font-bold text-primary flex items-center gap-1">
-                                                                {" "}
-                                                                <span className="material-symbols-outlined text-[14px] text-[#ffb148]">
-                                                                    {" "}
-                                                                    star{" "}
-                                                                </span>{" "}
-                                                                {
-                                                                    shop.rating
-                                                                }{" "}
-                                                                Rating{" "}
-                                                            </span>{" "}
-                                                            <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
-                                                                {" "}
-                                                                {shop.tags}{" "}
-                                                            </span>{" "}
-                                                        </div>{" "}
-                                                    </div>{" "}
-                                                </div>
-                                            ))}{" "}
+                                            {(() => {
+                                                const slug = byName.get(district)?.slug;
+                                                const shops = slug ? shopsBySlug[slug] : undefined;
+                                                if (!shops) {
+                                                    return <p className="text-sm text-stone-400 py-6">Loading shops…</p>;
+                                                }
+                                                if (shops.length === 0) {
+                                                    return (
+                                                        <p className="text-sm text-stone-400 py-6">
+                                                            No shops listed in {district} yet.
+                                                        </p>
+                                                    );
+                                                }
+                                                return shops.map((shop) => {
+                                                    const cover = coverImage(shop);
+                                                    const rating = formatRating(shop);
+                                                    return (
+                                                        <Link
+                                                            key={shop.slug}
+                                                            href={`/shops/${shop.slug}`}
+                                                            className="min-w-[240px] bg-white rounded-xl overflow-hidden border border-stone-200 shadow-sm snap-start group hover:shadow-md transition-all"
+                                                        >
+                                                            <div className="relative h-[140px] w-full bg-stone-100">
+                                                                <Image
+                                                                    src={cover.src}
+                                                                    alt={cover.alt}
+                                                                    fill
+                                                                    sizes="240px"
+                                                                    className="object-cover group-hover:scale-105 transition-transform duration-500"
+                                                                />
+                                                                {shop.is_hygiene_verified && (
+                                                                    <div className="absolute top-3 right-3 bg-green-600 text-white text-[10px] font-bold px-2 py-1 rounded">
+                                                                        Hygiene Verified
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                            <div className="p-4">
+                                                                <div className="flex justify-between items-start mb-2">
+                                                                    <span className="font-bold text-stone-800">
+                                                                        {shop.name}
+                                                                    </span>
+                                                                    <span className="material-symbols-outlined text-stone-400 text-[18px]">
+                                                                        arrow_forward
+                                                                    </span>
+                                                                </div>
+                                                                <span className="text-xs text-stone-500 bg-stone-100 px-2 py-1 rounded-md mb-3 inline-block">
+                                                                    {shop.address}
+                                                                </span>
+                                                                <div className="flex items-center justify-between pt-3 border-t border-stone-100">
+                                                                    <span className="text-xs font-bold text-primary flex items-center gap-1">
+                                                                        <span className="material-symbols-outlined text-[14px] text-[#ffb148]">
+                                                                            star
+                                                                        </span>
+                                                                        {rating ?? "New"}
+                                                                    </span>
+                                                                    <span className="text-[10px] text-stone-400 font-bold uppercase tracking-wider">
+                                                                        {shop.is_open_now ? "Open now" : "Closed"}
+                                                                    </span>
+                                                                </div>
+                                                            </div>
+                                                        </Link>
+                                                    );
+                                                });
+                                            })()}{" "}
                                         </div>{" "}
                                     </div>{" "}
                                 </div>

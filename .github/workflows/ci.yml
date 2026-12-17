@@ -1,42 +1,78 @@
-name: Backend CI
+name: CI
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
-  lint-and-validate:
+  backend:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: toddy_shop_backend
 
     steps:
-    - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
 
-    - name: Set up Python 3.12
-      uses: actions/setup-python@v6
-      with:
-        python-version: "3.12"
-        cache: 'pip'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
 
-    - name: Install System Dependencies (GDAL/GEOS)
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y --no-install-recommends gdal-bin binutils libproj-dev gcc
+      - name: Install dependencies
+        run: uv sync --frozen
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r toddy_shop_backend/requirements.txt
-        pip install ruff black pre-commit
+      - name: Ruff lint
+        run: uvx ruff@0.8.4 check .
 
-    - name: Run Ruff (Linter)
-      run: ruff check .
+      - name: Ruff format check
+        run: uvx ruff@0.8.4 format --check .
 
-    - name: Run Black (Formatter Check)
-      run: black --check .
+      - name: Django system check
+        run: uv run python manage.py check
 
-    - name: Run Django System Check
-      working-directory: ./toddy_shop_backend
-      run: python manage.py check
+      - name: Migrations are up to date
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: Tests
+        run: uv run pytest -q
+
+      - name: OpenAPI contract is up to date
+        run: |
+          uv run python manage.py spectacular --validate --fail-on-warn --file openapi.yaml
+          git diff --exit-code -- openapi.yaml
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: toddy_shop_frontend
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: toddy_shop_frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: ESLint
+        run: npx eslint . --max-warnings 0
+
+      - name: Type check and build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"

@@ -1,17 +1,8 @@
 FROM python:3.12-slim
 
-# Install system dependencies (GDAL/GEOS required for PostGIS)
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gdal-bin \
-    binutils \
-    libproj-dev \
-    gcc \
-    && rm -rf /var/lib/apt/lists/*
-
 # Install uv (Fast Python package manager)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
-# Environment variables
 # Environment variables
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -26,6 +17,10 @@ RUN uv sync --frozen
 
 # Copy the rest of the application code
 COPY . .
+
+# WhiteNoise serves hashed static files from STATIC_ROOT; without this the admin
+# returns 500 when DEBUG is off.
+RUN python manage.py collectstatic --no-input
 
 # Expose port
 EXPOSE 8000

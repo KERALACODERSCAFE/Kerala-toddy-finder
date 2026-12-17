@@ -1,182 +1,123 @@
-from django.test import TestCase
+from datetime import time
+from decimal import Decimal
+
+import pytest
 from rest_framework.test import APIClient
 
-from core.models import (
-    District,
-    Place,
-    ReviewCategory,
-    ShopCategory,
-    Status,
-    User,
-    UserRole,
-)
-from shops.models import ShopReview, ToddyShop
+from shops.models import District, MenuItem, OpeningHours, Shop, ShopPhoto
 
 
-class ShopReviewModerationTests(TestCase):
-    def setUp(self):
-        self.client = APIClient()
-        self.customer_role, _ = UserRole.objects.get_or_create(name="Customer")
-        self.admin_role, _ = UserRole.objects.get_or_create(name="Admin")
-        self.owner_role, _ = UserRole.objects.get_or_create(name="ShopOwner")
+@pytest.fixture
+def api():
+    return APIClient()
 
-        self.pending_status, _ = Status.objects.get_or_create(name="Pending")
-        self.published_status, _ = Status.objects.get_or_create(name="Published")
-        self.active_status, _ = Status.objects.get_or_create(name="Active")
 
-        self.district, _ = District.objects.get_or_create(name="Ernakulam")
-        self.place, _ = Place.objects.get_or_create(name="Kochi", district=self.district, address="Kochi")
-        self.shop_category, _ = ShopCategory.objects.get_or_create(name="Licensed Toddy Shop")
-        self.review_category, _ = ReviewCategory.objects.get_or_create(name="Food Quality")
+def test_districts_lists_all_14_with_published_shop_counts(api, shop, district):
+    Shop.objects.create(slug="hidden", name="Hidden", district=district, address="x", is_published=False)
 
-        self.owner = User.objects.create_user(
-            username="shopowner",
-            password="testpass123",
-            role=self.owner_role,
-        )
-        self.customer = User.objects.create_user(
-            username="reviewer",
-            password="testpass123",
-            role=self.customer_role,
-        )
-        self.other_user = User.objects.create_user(
-            username="viewer",
-            password="testpass123",
-            role=self.customer_role,
-        )
-        self.admin = User.objects.create_user(
-            username="adminuser",
-            password="testpass123",
-            role=self.admin_role,
-        )
+    res = api.get("/api/v1/districts/")
 
-        self.shop = ToddyShop.objects.create(
-            name="Backwater Toddy Shop",
-            owner=self.owner,
-            category=self.shop_category,
-            place=self.place,
-            address="Marine Drive",
-            status=self.active_status,
-        )
-        self.reviews_url = f"/api/v1/shops/{self.shop.id}/reviews/"
+    assert res.status_code == 200
+    assert len(res.data) == 14
+    kottayam = next(d for d in res.data if d["slug"] == "kottayam")
+    assert kottayam["shop_count"] == 1
 
-    def test_newly_submitted_review_has_pending_status(self):
-        self.client.force_authenticate(user=self.customer)
-        payload = {
-            "category": self.review_category.id,
-            "title": "Authentic Toddy & Karimeen",
-            "body": "Fresh toddy and delicious local dishes.",
+
+def make_shop(district, slug, **kwargs):
+    defaults = {"name": slug.title(), "address": "x", "is_published": True}
+    return Shop.objects.create(slug=slug, district=district, **{**defaults, **kwargs})
+
+
+def test_shop_list_hides_unpublished_shops(api, shop, district):
+    make_shop(district, "draft", is_published=False)
+
+    res = api.get("/api/v1/shops/")
+
+    assert res.status_code == 200
+    assert [s["slug"] for s in res.data["results"]] == ["mullapanthal"]
+
+
+def test_shop_list_filters_by_district(api, shop):
+    make_shop(District.objects.get(slug="alappuzha"), "kainakary")
+
+    res = api.get("/api/v1/shops/", {"district": "alappuzha"})
+
+    assert [s["slug"] for s in res.data["results"]] == ["kainakary"]
+
+
+def test_shop_list_searches_name_and_address(api, shop, district):
+    make_shop(district, "other", address="Kumarakom")
+
+    assert [s["slug"] for s in api.get("/api/v1/shops/", {"search": "vaikom"}).data["results"]] == ["mullapanthal"]
+    assert [s["slug"] for s in api.get("/api/v1/shops/", {"search": "kumarakom"}).data["results"]] == ["other"]
+
+
+def test_shop_list_orders_by_rating_by_default(api, district):
+    make_shop(district, "low", rating_avg=Decimal("3.00"))
+    make_shop(district, "high", rating_avg=Decimal("4.80"))
+
+    res = api.get("/api/v1/shops/")
+
+    assert [s["slug"] for s in res.data["results"]] == ["high", "low"]
+
+
+def test_shop_list_item_shape(api, shop):
+    shop.amenities = ["parking", "upi"]
+    shop.save()
+    ShopPhoto.objects.create(shop=shop, image="shops/a.jpg", is_cover=True, alt_text="Front")
+
+    item = api.get("/api/v1/shops/").data["results"][0]
+
+    assert item["district"] == {"slug": "kottayam", "name": "Kottayam"}
+    assert item["amenities"] == [{"code": "parking", "label": "Parking"}, {"code": "upi", "label": "UPI accepted"}]
+    assert item["cover_photo"]["alt_text"] == "Front"
+    assert item["cover_photo"]["image"].endswith("/media/shops/a.jpg")
+    assert item["is_open_now"] is False
+
+
+def test_shop_list_query_count_does_not_grow_with_shops(api, district, django_assert_max_num_queries):
+    for i in range(10):
+        s = make_shop(district, f"shop-{i}")
+        ShopPhoto.objects.create(shop=s, image=f"shops/{i}.jpg", is_cover=True)
+        OpeningHours.objects.create(shop=s, weekday=0, opens_at=time(10), closes_at=time(22))
+
+    with django_assert_max_num_queries(5):
+        api.get("/api/v1/shops/")
+
+
+def test_shop_detail_includes_menu_hours_and_photos(api, shop):
+    MenuItem.objects.create(shop=shop, category="toddy", name="Sweet toddy", price=Decimal("60"))
+    OpeningHours.objects.create(shop=shop, weekday=6, opens_at=time(9), closes_at=time(22))
+    ShopPhoto.objects.create(shop=shop, image="shops/b.jpg")
+
+    res = api.get("/api/v1/shops/mullapanthal/")
+
+    assert res.status_code == 200
+    assert res.data["menu"] == [
+        {
+            "category": "toddy",
+            "category_label": "Toddy",
+            "name": "Sweet toddy",
+            "description": "",
+            "price": "60.00",
+            "is_available": True,
         }
-        response = self.client.post(self.reviews_url, payload, format="json")
+    ]
+    assert res.data["opening_hours"] == [
+        {"weekday": 6, "weekday_label": "Sunday", "opens_at": "09:00:00", "closes_at": "22:00:00"}
+    ]
+    assert len(res.data["photos"]) == 1
 
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.data["data"]["status_detail"]["name"], "Pending")
 
-        review = ShopReview.objects.get(shop=self.shop, user=self.customer)
-        self.assertEqual(review.status, self.pending_status)
-        self.assertEqual(review.status.name, "Pending")
+def test_shop_detail_404_for_unpublished(api, district):
+    make_shop(district, "draft", is_published=False)
 
-    def test_pending_review_not_visible_to_public_but_visible_to_admin(self):
-        review = ShopReview.objects.create(
-            shop=self.shop,
-            user=self.customer,
-            category=self.review_category,
-            title="Pending Review",
-            body="Review waiting for moderation.",
-            status=self.pending_status,
-        )
+    assert api.get("/api/v1/shops/draft/").status_code == 404
 
-        # Unauthenticated public request
-        self.client.logout()
-        response = self.client.get(self.reviews_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data["data"]), 0)
 
-        # Authenticated non-admin request
-        self.client.force_authenticate(user=self.other_user)
-        response = self.client.get(self.reviews_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data["data"]), 0)
+def test_shop_list_page_size_is_capped_at_100(api, district):
+    for i in range(3):
+        make_shop(district, f"s-{i}")
 
-        # Admin request
-        self.client.force_authenticate(user=self.admin)
-        response = self.client.get(self.reviews_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data["data"]), 1)
-        self.assertEqual(response.data["data"][0]["id"], review.id)
-        self.assertEqual(response.data["data"][0]["status_detail"]["name"], "Pending")
-
-    def test_review_visible_to_public_after_approval(self):
-        review = ShopReview.objects.create(
-            shop=self.shop,
-            user=self.customer,
-            category=self.review_category,
-            title="Moderated Review",
-            body="Review to be approved.",
-            status=self.pending_status,
-        )
-
-        # Verify not visible publicly before approval
-        self.client.logout()
-        response = self.client.get(self.reviews_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data["data"]), 0)
-
-        # Approve the review
-        review.status = self.published_status
-        review.save()
-
-        # Public user can now see the approved review
-        response = self.client.get(self.reviews_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data["data"]), 1)
-        self.assertEqual(response.data["data"][0]["id"], review.id)
-        self.assertEqual(response.data["data"][0]["status_detail"]["name"], "Published")
-
-        # Admin user also sees the approved review
-        self.client.force_authenticate(user=self.admin)
-        response = self.client.get(self.reviews_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data["data"]), 1)
-        self.assertEqual(response.data["data"][0]["id"], review.id)
-
-    def test_pending_review_detail_access_restricted_to_author_and_admin(self):
-        review = ShopReview.objects.create(
-            shop=self.shop,
-            user=self.customer,
-            category=self.review_category,
-            title="Pending Review Detail",
-            body="Review detail waiting for moderation.",
-            status=self.pending_status,
-        )
-        detail_url = f"/api/v1/shops/{self.shop.id}/reviews/{review.id}/"
-
-        # Another authenticated user cannot retrieve pending review detail
-        self.client.force_authenticate(user=self.other_user)
-        response = self.client.get(detail_url)
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.data["status"], "error")
-
-        # Review author can retrieve pending review detail
-        self.client.force_authenticate(user=self.customer)
-        response = self.client.get(detail_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["data"]["id"], review.id)
-        self.assertEqual(response.data["data"]["status_detail"]["name"], "Pending")
-
-        # Admin can retrieve pending review detail
-        self.client.force_authenticate(user=self.admin)
-        response = self.client.get(detail_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["data"]["id"], review.id)
-        self.assertEqual(response.data["data"]["status_detail"]["name"], "Pending")
-
-        # Once approved, other authenticated user can retrieve review detail
-        review.status = self.published_status
-        review.save()
-
-        self.client.force_authenticate(user=self.other_user)
-        response = self.client.get(detail_url)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["data"]["id"], review.id)
-        self.assertEqual(response.data["data"]["status_detail"]["name"], "Published")
+    assert len(api.get("/api/v1/shops/", {"page_size": 2}).data["results"]) == 2
+    assert len(api.get("/api/v1/shops/", {"page_size": 1000}).data["results"]) == 3
